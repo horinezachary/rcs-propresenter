@@ -1,0 +1,711 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :root { --live: #E8892B; --next: #4FA3E0; --run: #2FB463; --over: #E5534B; }
+      body { padding: 24px; }
+      section { display: flex; flex-direction: column; gap: 16px; max-width: 1600px; }
+      header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 16px; }
+      .device { font: 14px var(--rcs-mono); color: var(--rcs-muted); }
+      .grow { flex: 1; }
+      p, .note { margin: 0; color: var(--rcs-muted); font-size: 15px; line-height: 1.5; }
+      h2 { margin: 0; font-size: 17px; }
+      .card { border: 1px solid var(--rcs-border); border-radius: 14px; background: var(--rcs-surface); padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+      .row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+      .seg { display: flex; gap: 6px; flex-wrap: wrap; }
+      .seg button { min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--rcs-border); background: var(--rcs-surface); color: var(--rcs-text); font: 600 15px var(--rcs-font);
+        cursor: pointer; display: flex; align-items: center; gap: 8px; }
+      .seg button[aria-pressed=true] { border-color: var(--live); color: var(--live); }
+      .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--rcs-muted); flex: none; }
+      .dot.connected { background: var(--rcs-ok); } .dot.disconnected { background: var(--rcs-error); } .dot.connecting { background: var(--rcs-warn); }
+      input[type=text], input[type=number], textarea { min-height: 44px; border-radius: 10px; border: 1px solid var(--rcs-border); background: var(--rcs-bg); color: var(--rcs-text);
+        padding: 0 12px; font: 16px var(--rcs-font); min-width: 0; box-sizing: border-box; width: 100%; }
+      textarea { padding: 10px 12px; min-height: 96px; resize: vertical; line-height: 1.4; }
+      input:focus, textarea:focus { outline: 2px solid var(--rcs-accent); border-color: transparent; }
+      label.f { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--rcs-muted); }
+      .toggle { display: flex; align-items: center; gap: 12px; font-size: 16px; color: var(--rcs-text); }
+      dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 7px 18px; font-size: 15px; }
+      dt { color: var(--rcs-muted); }
+      dd { margin: 0; font-family: var(--rcs-mono); overflow-wrap: anywhere; }
+
+      .liveline { display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch; }
+      .livebox { flex: 1 1 320px; padding: 10px 16px; border-radius: 12px; border: 2px solid var(--live); background: color-mix(in srgb, var(--live) 10%, transparent); min-width: 0; }
+      .livebox .k { font: 700 12px var(--rcs-font); letter-spacing: 0.1em; color: var(--live); }
+      .livebox .v { font: 700 20px var(--rcs-font); overflow-wrap: anywhere; }
+      .livebox .s { font: 13px var(--rcs-mono); color: var(--rcs-muted); }
+      .acts { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+      .act { min-height: 56px; min-width: 130px; border-radius: 12px; border: 1px solid var(--rcs-border); font: 800 19px var(--rcs-font); letter-spacing: 0.05em; cursor: pointer;
+        background: var(--rcs-surface); color: var(--rcs-text); }
+      .act.next { background: var(--live); color: #16181C; border-color: transparent; }
+      .act:disabled { opacity: 0.35; cursor: default; }
+      .btn { min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--rcs-border); background: var(--rcs-bg); color: var(--rcs-text); font: 600 15px var(--rcs-font); cursor: pointer; }
+      .btn:disabled { opacity: 0.35; cursor: default; }
+      .btn.primary { background: var(--rcs-accent); color: #16181C; border-color: transparent; }
+      .btn.danger { border-color: var(--rcs-error); color: var(--rcs-error); }
+
+      .texts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 16px; }
+      .tbox .k { font: 800 12px var(--rcs-font); letter-spacing: 0.1em; }
+      .tbox.live { border-color: var(--live); } .tbox.live .k { color: var(--live); }
+      .tbox.next .k { color: var(--next); }
+      .tbox .v { font: 600 19px var(--rcs-font); white-space: pre-line; line-height: 1.35; min-height: 1.35em; }
+      .tbox .notes { font: 15px var(--rcs-font); color: var(--rcs-muted); white-space: pre-line; }
+      .slides { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 12px; }
+      .slide { position: relative; border-radius: 10px; border: 2px solid transparent; background: var(--rcs-surface); padding: 0; cursor: pointer; overflow: hidden;
+        display: flex; flex-direction: column; text-align: left; color: var(--rcs-text); font: inherit; min-width: 0; }
+      .slide:disabled { cursor: default; }
+      .slide .pic { aspect-ratio: 16 / 9; width: 100%; background: #0b0c10; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+      .slide .pic img { width: 100%; height: 100%; object-fit: contain; display: block; }
+      .slide .pic .txt { color: #ddd; font: 600 13px var(--rcs-font); text-align: center; padding: 8px; white-space: pre-line; overflow: hidden; max-height: 100%; }
+      .slide .lbl { display: flex; align-items: center; gap: 8px; padding: 6px 9px; font: 600 14px var(--rcs-font); border-top: 4px solid var(--g, var(--rcs-border)); min-width: 0; }
+      .slide .lbl .n { font: 12px var(--rcs-mono); color: var(--rcs-muted); }
+      .slide .lbl .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+      .slide.live { border-color: var(--live); }
+      .slide.next { border-color: var(--next); }
+      .slide .tag { position: absolute; top: 6px; left: 6px; font: 800 11px var(--rcs-font); letter-spacing: 0.08em; padding: 2px 7px; border-radius: 6px; }
+      .slide.live .tag { background: var(--live); color: #16181C; }
+      .slide.next .tag { background: var(--next); color: #0d1620; }
+      .slide.off { opacity: 0.45; }
+
+      .lists { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      .lists .grp { font: 600 12px var(--rcs-font); letter-spacing: 0.08em; color: var(--rcs-muted); }
+      .lists button { min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--rcs-border); background: var(--rcs-surface); color: var(--rcs-text); font: 600 15px var(--rcs-font); cursor: pointer; }
+      .lists button[aria-pressed=true] { border-color: var(--live); color: var(--live); }
+      .lists .lv { font: 800 10px var(--rcs-font); letter-spacing: 0.1em; color: var(--live); margin-left: 6px; }
+      .items { display: flex; flex-direction: column; gap: 6px; }
+      .item { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 14px; border-radius: 10px; border: 1px solid var(--rcs-border); background: var(--rcs-surface); flex-wrap: wrap; }
+      .item .t { font: 700 16px var(--rcs-font); flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+      .item .s { font: 13px var(--rcs-mono); color: var(--rcs-muted); }
+      .item.header { background: transparent; border: none; border-left: 5px solid var(--h, var(--rcs-border)); border-radius: 4px; min-height: 36px; margin-top: 8px; }
+      .item.header .t { font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--rcs-muted); }
+      .item.live { border: 2px solid var(--live); background: color-mix(in srgb, var(--live) 12%, var(--rcs-surface)); }
+      .item.sel { outline: 2px solid var(--rcs-accent); }
+      .item.hid { opacity: 0.5; }
+      .tag2 { font: 800 11px var(--rcs-font); letter-spacing: 0.1em; color: var(--live); }
+
+      .timers { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 16px; }
+      .timer .nm { font: 700 17px var(--rcs-font); }
+      .timer .clk { font: 700 44px var(--rcs-mono); letter-spacing: -0.02em; line-height: 1.1; }
+      .timer .st { font: 13px var(--rcs-mono); color: var(--rcs-muted); }
+      .timer.running { border-color: var(--run); } .timer.running .clk { color: var(--run); }
+      .timer.over { border-color: var(--over); } .timer.over .clk { color: var(--over); }
+      .timer .dur { display: flex; gap: 8px; align-items: center; }
+      .timer .dur input { max-width: 130px; font-family: var(--rcs-mono); }
+
+      .onstage { border-width: 2px; }
+      .onstage.on { border-color: var(--live); }
+      .onstage .msg { font: 700 26px var(--rcs-font); line-height: 1.3; overflow-wrap: anywhere; white-space: pre-line; }
+      .onstage .msg.none { color: var(--rcs-muted); font-size: 18px; font-weight: 500; }
+      .msgs { display: flex; flex-direction: column; gap: 6px; }
+      .msg-row { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--rcs-border); flex-wrap: wrap; }
+      .msg-row .t { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; font-size: 16px; }
+      .msg-row.pick { border-color: var(--live); }
+      .msg-row .pk { font: 800 10px var(--rcs-font); letter-spacing: 0.1em; color: var(--live); }
+
+      .setup { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 24px; align-items: start; }
+      .comp { border: 1px solid var(--rcs-border); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+      .comp .top { display: flex; align-items: center; gap: 8px; font: 700 16px var(--rcs-font); flex-wrap: wrap; }
+      .comp .top .s { font: 13px var(--rcs-mono); color: var(--rcs-muted); overflow-wrap: anywhere; }
+      .two { display: grid; grid-template-columns: 1fr 120px; gap: 10px; }
+      .picks { display: flex; flex-direction: column; gap: 4px; }
+      .pick { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 6px; border-radius: 8px; }
+      .pick input { width: 20px; height: 20px; }
+      .pick .k { font: 700 10px var(--rcs-font); letter-spacing: 0.08em; color: var(--rcs-muted); width: 46px; }
+      .pick .t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+      .order { display: flex; flex-direction: column; gap: 6px; }
+      .order .o { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border: 1px solid var(--rcs-border); border-radius: 8px; flex-wrap: wrap; }
+      .order .o .n { font: 12px var(--rcs-mono); color: var(--rcs-muted); width: 28px; }
+      .order .o .t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+      .order .o .miss { font: 700 10px var(--rcs-font); letter-spacing: 0.08em; color: var(--rcs-warn); }
+      .order .o button { min-width: 40px; min-height: 36px; border-radius: 8px; border: 1px solid var(--rcs-border); background: var(--rcs-bg); color: var(--rcs-text); cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <!-- The web view's pages. Everything shown is read from ProPresenter; commands go out only on a button
+         press here, with Allow controls on. NEXT and PREV act at once, everything else asks first. -->
+    <header>
+      <div class="seg" id="comps"></div>
+      <span class="device" id="device"></span>
+      <rcs-status id="status" connection="disconnected"></rcs-status>
+    </header>
+
+    <div id="offline" class="card" style="margin-bottom: 16px" hidden><p id="offlineText"></p></div>
+
+    <div class="liveline" id="liveline" style="margin-bottom: 16px" hidden>
+      <div class="livebox"><div class="k" id="liveK">LIVE</div><div class="v" id="liveName"></div><div class="s" id="liveSub"></div></div>
+      <div class="acts"><button class="act" id="prev">◀ PREV</button><button class="act next" id="next">NEXT ▶</button></div>
+    </div>
+
+    <section id="page-slides">
+      <div class="texts">
+        <div class="card tbox live"><span class="k" id="curK">LIVE</span><span class="v" id="curText"></span><span class="notes" id="curNotes"></span></div>
+        <div class="card tbox next"><span class="k" id="nextK">NEXT</span><span class="v" id="nextText"></span></div>
+      </div>
+      <p id="slidesNote"></p>
+      <div id="slides"></div>
+    </section>
+
+    <section id="page-playlist" hidden>
+      <div class="lists" id="lists"></div>
+      <div class="card">
+        <div class="row"><h2 id="itemsTitle">Items</h2><span class="note" id="itemsNote"></span></div>
+        <div class="items" id="items"></div>
+      </div>
+      <div class="card" id="browse" hidden>
+        <div class="row"><h2 id="browseTitle"></h2><div class="grow"></div><button class="btn primary" id="showItem">Show from the start</button></div>
+        <p id="browseNote"></p>
+        <div id="browseSlides"></div>
+      </div>
+    </section>
+
+    <section id="page-timers" hidden>
+      <p id="timersNote"></p>
+      <div class="timers" id="timers"></div>
+    </section>
+
+    <section id="page-stage" hidden>
+      <div class="card onstage" id="onstage">
+        <h2>On the stage displays</h2>
+        <div class="msg" id="stageNow"></div>
+        <div class="row"><button class="btn danger" id="hide">Hide message</button></div>
+      </div>
+      <div class="card">
+        <h2>Send a message</h2>
+        <textarea id="text" maxlength="200" placeholder="Wrap up in 5 minutes"></textarea>
+        <div class="row"><button class="btn primary" id="send">Show on stage</button><button class="btn" id="save">Save for later</button><span class="note" id="stageNote"></span></div>
+      </div>
+      <div class="card">
+        <h2>Saved messages</h2>
+        <p>Up to 10. The one marked KEY is what the stage key (key 13) shows. They are part of this module's settings and saves.</p>
+        <div class="msgs" id="msgs"></div>
+      </div>
+    </section>
+
+    <section id="page-setup" hidden>
+      <div class="setup">
+        <div class="card">
+          <h2>Computers</h2>
+          <p>Up to two ProPresenter computers (7.9.2 or later). In ProPresenter › Settings › Network, turn on Enable Network; the port is shown there.</p>
+          <div id="compList" style="display: flex; flex-direction: column; gap: 12px"></div>
+          <div class="comp" id="addBox">
+            <div class="top">Add a computer</div>
+            <label class="f">Name (optional)<input type="text" id="newLabel" maxlength="40" placeholder="Main" autocomplete="off" /></label>
+            <div class="two">
+              <label class="f">Address<input type="text" id="newHost" placeholder="192.168.0.20" autocomplete="off" /></label>
+              <label class="f">Port<input type="number" id="newPort" min="1" max="65535" placeholder="1025" /></label>
+            </div>
+            <div class="row"><button class="btn primary" id="add">Add</button></div>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Controls</h2>
+          <label class="toggle"><rcs-toggle id="allow" label="Allow controls"></rcs-toggle>Allow controls</label>
+          <p>Off: the module only reads. On: NEXT and PREV act on one press, like a clicker. Every other key arms on the first press and acts on a second press within 3 seconds; buttons here ask first.</p>
+          <div class="row"><button class="btn" id="reconnect">Reconnect</button></div>
+          <dl id="info"></dl>
+        </div>
+        <div class="card">
+          <h2>Macros and looks on keys</h2>
+          <p>Keys 1 to 5 (more rows on a larger deck). With more than fit, the last key pages. Picked from the computer shown; the same name on the other computer works too.</p>
+          <div class="order" id="order"></div>
+          <div class="picks" id="picks"></div>
+        </div>
+      </div>
+    </section>
+
+    <rcs-dialog id="confirm">
+      <span id="confirmText"></span>
+      <div slot="buttons">
+        <rcs-button id="no">Cancel</rcs-button>
+        <rcs-button id="yes" variant="primary">OK</rcs-button>
+      </div>
+    </rcs-dialog>
+
+    <script type="module">
+      const $ = (id) => document.getElementById(id);
+      const PAGES = ['slides', 'playlist', 'timers', 'stage', 'setup'];
+      let page = 'slides';
+      let s = null;
+      let onYes = null;
+      let playlist = null; // the playlist shown on the Playlist page; null: the live one
+      const items = new Map();
+      let browse = null; // { playlist, index, uuid, name }
+      const browsed = new Map(); // presentation uuid -> { name, slides }
+      const thumbs = new Map();
+      const asked = new Set();
+      let lastLive = null;
+      let gridSig = '';
+      let browseSig = '';
+
+      function el(tag, attrs = {}, text) {
+        const e = document.createElement(tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          if (v === true) e.setAttribute(k, '');
+          else if (v !== false && v != null) e.setAttribute(k, String(v));
+        }
+        if (text != null) e.textContent = text;
+        return e;
+      }
+      function ask(text, label, variant, fn) {
+        $('confirmText').textContent = text;
+        $('yes').textContent = label;
+        $('yes').setAttribute('variant', variant);
+        onYes = fn;
+        $('confirm').show();
+      }
+      $('no').onclick = () => $('confirm').close();
+      $('yes').onclick = () => {
+        $('confirm').close();
+        onYes?.();
+      };
+      const control = (cmd) => rcs.send({ type: 'control', from: 'web', computer: s.computer, cmd });
+      const clock = (sec) => {
+        if (sec == null) return '';
+        const a = Math.abs(sec);
+        const h = Math.floor(a / 3600);
+        const p = (n) => String(n).padStart(2, '0');
+        return `${sec < 0 ? '-' : ''}${h ? `${h}:` : ''}${p(Math.floor((a % 3600) / 60))}:${p(a % 60)}`;
+      };
+      const parseClock = (t) => {
+        const parts = String(t).trim().split(':').map((x) => Number(x));
+        if (!parts.length || parts.length > 3 || parts.some((n) => !Number.isFinite(n) || n < 0)) return null;
+        return parts.reduce((a, b) => a * 60 + b, 0);
+      };
+
+      // ---- thumbnails, asked for as tiles come into view -----------------------------------------
+      const Q = 240;
+      const tkey = (uuid, cue) => `${s.computer}/${uuid}/${cue}/${Q}`;
+      let queue = new Map();
+      let flushT = null;
+      const seen = new IntersectionObserver((entries) => {
+        for (const e of entries) {
+          if (!e.isIntersecting) continue;
+          const { uuid, cue } = e.target.dataset;
+          const k = tkey(uuid, cue);
+          if (thumbs.has(k) || asked.has(k)) continue;
+          asked.add(k);
+          if (!queue.has(uuid)) queue.set(uuid, []);
+          queue.get(uuid).push(Number(cue));
+          flushT ??= setTimeout(() => {
+            flushT = null;
+            for (const [uuid, cues] of queue) for (let i = 0; i < cues.length; i += 24) rcs.send({ type: 'thumbs', computer: s.computer, uuid, cues: cues.slice(i, i + 24), quality: Q });
+            queue = new Map();
+          }, 60);
+        }
+      }, { rootMargin: '300px' });
+
+      function slideTile(uuid, sl, opts) {
+        const b = el('button', { class: `slide${opts.live ? ' live' : opts.next ? ' next' : ''}${sl.e ? '' : ' off'}`, disabled: !s.config.allowControls });
+        b.style.setProperty('--g', sl.k ?? 'var(--rcs-border)');
+        if (opts.live || opts.next) b.append(el('span', { class: 'tag' }, opts.live ? 'LIVE' : 'NEXT'));
+        const pic = el('div', { class: 'pic' });
+        pic.dataset.uuid = uuid;
+        pic.dataset.cue = String(sl.c);
+        const url = thumbs.get(tkey(uuid, sl.c));
+        if (url) pic.append(el('img', { src: url, alt: '' }));
+        else pic.append(el('div', { class: 'txt' }, sl.t));
+        seen.observe(pic);
+        const lbl = el('div', { class: 'lbl' });
+        lbl.append(el('span', { class: 'n' }, String(sl.i + 1)), el('span', { class: 't' }, sl.l || sl.g || ' '));
+        b.append(pic, lbl);
+        b.onclick = opts.onClick;
+        return b;
+      }
+
+      /** Slides in the order they play, in one grid; each tile carries its group's name and colour. */
+      function slideGrid(box, uuid, slides, opts) {
+        seen.disconnect();
+        const grid = el('div', { class: 'slides' });
+        for (const sl of slides) grid.append(slideTile(uuid, sl, { live: opts.live?.(sl), next: opts.next?.(sl), onClick: () => opts.onClick(sl) }));
+        box.replaceChildren(slides.length ? grid : el('p', {}, 'No slides.'));
+      }
+
+      // ---- pages ----------------------------------------------------------------------------
+      function drawSlides() {
+        const live = s.slideIndex;
+        const cleared = s.layers && !s.layers.slide;
+        $('curK').textContent = cleared ? 'LIVE · CLEARED' : `LIVE${live !== null ? ` · slide ${live + 1} of ${s.slides.length}` : ''}`;
+        $('curText').textContent = cleared ? '' : (s.current?.text ?? '');
+        $('curNotes').textContent = s.current?.notes ?? '';
+        $('nextK').textContent = s.atEnd && s.nextItem ? 'NEXT ITEM' : 'NEXT';
+        $('nextText').textContent = s.atEnd ? (s.nextItem ? s.nextItem.name : 'End of the presentation') : (s.next?.text ?? '');
+        $('slidesNote').textContent = !s.presentation
+          ? 'No presentation is live.'
+          : s.config.allowControls ? 'Click a slide to show it (it asks first).' : 'Controls are off, so slides only show. Turn on Allow controls in Setup to show them from here.';
+        if (!s.presentation) {
+          gridSig = '';
+          return $('slides').replaceChildren();
+        }
+        // Timers update the snapshot every second; the slide grid only redraws when it changes.
+        const sig = [s.computer, s.presentation.uuid, s.slides.length, live, cleared, s.config.allowControls, s.slides.map((x) => x.t).join('|').length].join('/');
+        if (sig === gridSig) return;
+        gridSig = sig;
+        slideGrid($('slides'), s.presentation.uuid, s.slides, {
+          live: (sl) => sl.i === live && !cleared,
+          next: (sl) => live !== null && sl.i === live + 1,
+          onClick: (sl) => ask(`Show slide ${sl.i + 1}${sl.l || sl.g ? ` (${sl.l || sl.g})` : ''} of ${s.presentation.name}?`, 'Show', 'primary', () => control({ action: 'slide', index: sl.i }))
+        });
+        // Bring the live slide into view when it moves.
+        if (live !== lastLive && live !== null) {
+          const tile = $('slides').querySelectorAll('.slide')[live];
+          if (tile && lastLive !== null) tile.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+        lastLive = live;
+      }
+
+      function flatLists(nodes, depth = 0, out = []) {
+        for (const n of nodes) {
+          out.push({ node: n, depth });
+          if (n.children?.length) flatLists(n.children, depth + 1, out);
+        }
+        return out;
+      }
+
+      function drawPlaylist() {
+        const liveUuid = s.activePlaylist?.playlist?.uuid ?? null;
+        const flat = flatLists(s.playlists);
+        const sel = playlist ?? liveUuid ?? flat.find((f) => f.node.type !== 'group')?.node.id.uuid ?? null;
+        $('lists').replaceChildren(
+          ...flat.map(({ node }) => {
+            if (node.type === 'group') return el('span', { class: 'grp' }, `${node.id.name.toUpperCase()} ›`);
+            const b = el('button', { 'aria-pressed': String(node.id.uuid === sel) }, node.id.name);
+            if (node.id.uuid === liveUuid) b.append(el('span', { class: 'lv' }, 'LIVE'));
+            b.onclick = () => {
+              playlist = node.id.uuid;
+              browse = null;
+              if (node.id.uuid !== liveUuid) rcs.send({ type: 'items', uuid: node.id.uuid });
+              drawPlaylist();
+            };
+            return b;
+          })
+        );
+        if (!flat.length) $('lists').replaceChildren(el('p', {}, 'ProPresenter has no playlists.'));
+        const list = sel === liveUuid ? s.activeItems : items.get(sel);
+        $('itemsTitle').textContent = flat.find((f) => f.node.id.uuid === sel)?.node.id.name ?? 'Items';
+        $('itemsNote').textContent = s.config.allowControls ? 'Click an item to see its slides.' : 'Controls are off: items and slides only show.';
+        const liveItem = sel === liveUuid ? s.activePlaylist?.item?.uuid : null;
+        $('items').replaceChildren(
+          ...(list ?? []).map((it, idx) => {
+            const row = el('div', { class: `item${it.type === 'header' ? ' header' : ''}${it.uuid === liveItem ? ' live' : ''}${browse?.playlist === sel && browse.index === idx ? ' sel' : ''}${it.hidden ? ' hid' : ''}` });
+            if (it.type === 'header') {
+              if (it.color) row.style.setProperty('--h', it.color);
+              row.append(el('span', { class: 't' }, it.name));
+              return row;
+            }
+            row.append(el('span', { class: 't' }, it.name));
+            if (it.uuid === liveItem) row.append(el('span', { class: 'tag2' }, 'LIVE'));
+            row.append(el('span', { class: 's' }, [it.type, it.arrangement].filter(Boolean).join(' · ')));
+            if (it.type === 'presentation' && it.presentation) {
+              const v = el('button', { class: 'btn' }, 'Slides');
+              v.onclick = () => {
+                browse = { playlist: sel, index: idx, uuid: it.presentation, name: it.name };
+                if (!browsed.has(it.presentation)) rcs.send({ type: 'slides', uuid: it.presentation });
+                drawPlaylist();
+              };
+              row.append(v);
+            }
+            const go = el('button', { class: 'btn primary', disabled: !s.config.allowControls }, 'Show');
+            go.onclick = () => ask(`Show "${it.name}" from its first slide?`, 'Show', 'primary', () => control({ action: 'item', playlist: sel, item: idx }));
+            row.append(go);
+            return row;
+          })
+        );
+        if (!list) $('items').replaceChildren(el('p', {}, sel ? 'Reading…' : 'Pick a playlist.'));
+        else if (!list.length) $('items').replaceChildren(el('p', {}, 'This playlist is empty.'));
+
+        $('browse').hidden = !browse;
+        if (!browse) {
+          browseSig = '';
+          return;
+        }
+        const b = browse;
+        $('browseTitle').textContent = b.name;
+        $('showItem').disabled = !s.config.allowControls;
+        $('showItem').onclick = () => ask(`Show "${b.name}" from its first slide?`, 'Show', 'primary', () => control({ action: 'item', playlist: b.playlist, item: b.index }));
+        const p = browsed.get(b.uuid);
+        $('browseNote').textContent = p?.error ? `Not read: ${p.error}` : p ? (s.config.allowControls ? 'Click a slide to show it.' : '') : 'Reading…';
+        const isLiveP = s.presentation?.uuid === b.uuid;
+        const sig = [b.playlist, b.index, b.uuid, !!p, isLiveP ? s.slideIndex : -1, s.config.allowControls].join('/');
+        if (sig === browseSig) return;
+        browseSig = sig;
+        if (p) {
+          slideGrid($('browseSlides'), b.uuid, p.slides, {
+            live: (sl) => isLiveP && sl.i === s.slideIndex,
+            onClick: (sl) => ask(`Show "${b.name}", slide ${sl.i + 1}?`, 'Show', 'primary', () => control({ action: 'item', playlist: b.playlist, item: b.index, slide: sl.i }))
+          });
+        } else $('browseSlides').replaceChildren();
+      }
+
+      const durDraft = new Map();
+      function drawTimers() {
+        $('timersNote').textContent = s.config.allowControls
+          ? 'Start, Stop, Reset and a new countdown length ask before they go to ProPresenter.'
+          : 'Controls are off, so timers only show. Turn on Allow controls in Setup to run them from here.';
+        // Keep a duration being typed.
+        const focus = document.activeElement?.dataset?.timer;
+        $('timers').replaceChildren(
+          ...s.timers.map((t) => {
+            const running = t.state === 'running' || t.state === 'overrunning';
+            const over = t.seconds < 0 || t.state === 'overrunning' || t.state === 'overran';
+            const box = el('div', { class: `card timer${over ? ' over' : running ? ' running' : ''}` });
+            const kind = t.kind === 'countdown' ? `countdown ${clock(t.duration)}` : t.kind === 'countdown_to_time' ? 'counts down to a time of day' : t.kind === 'elapsed' ? 'elapsed time' : '';
+            box.append(el('span', { class: 'nm' }, t.name), el('span', { class: 'clk' }, t.clock || '—'), el('span', { class: 'st' }, [t.state, kind, t.allowsOverrun ? 'overruns' : ''].filter(Boolean).join(' · ')));
+            const btns = el('div', { class: 'row' });
+            const op = running ? 'stop' : 'start';
+            for (const [o, label] of [[op, running ? 'Stop' : 'Start'], ['reset', 'Reset']]) {
+              const b = el('button', { class: o === 'start' ? 'btn primary' : 'btn', disabled: !s.config.allowControls }, label);
+              b.onclick = () => ask(`${label} the timer "${t.name}"?`, label, o === 'stop' ? 'danger' : 'primary', () => control({ action: 'timer', uuid: t.uuid, op: o }));
+              btns.append(b);
+            }
+            box.append(btns);
+            if (t.kind === 'countdown') {
+              const dur = el('div', { class: 'dur' });
+              const inp = el('input', { type: 'text', inputmode: 'numeric', placeholder: 'mm:ss', 'aria-label': `New length for ${t.name}` });
+              inp.dataset.timer = t.uuid;
+              inp.value = durDraft.get(t.uuid) ?? clock(t.duration);
+              inp.oninput = () => durDraft.set(t.uuid, inp.value);
+              const set = el('button', { class: 'btn', disabled: !s.config.allowControls }, 'Set length');
+              set.onclick = () => {
+                const sec = parseClock(inp.value);
+                if (!sec || sec > 86400) return ask('Type a length like 5:00 or 1:30:00.', 'OK', 'primary', null);
+                ask(`Make "${t.name}" a ${clock(sec)} countdown? A running timer keeps running.`, 'Set', 'primary', () => {
+                  durDraft.delete(t.uuid);
+                  control({ action: 'countdown', uuid: t.uuid, seconds: sec });
+                });
+              };
+              dur.append(inp, set);
+              box.append(dur);
+              if (focus === t.uuid) queueMicrotask(() => inp.focus());
+            }
+            return box;
+          })
+        );
+        if (!s.timers.length) $('timers').replaceChildren(el('p', {}, 'ProPresenter has no timers.'));
+      }
+
+      function drawStage() {
+        const on = !!s.stageMessage;
+        $('onstage').classList.toggle('on', on);
+        $('stageNow').textContent = on ? s.stageMessage : 'No stage message';
+        $('stageNow').className = on ? 'msg' : 'msg none';
+        $('hide').hidden = !on;
+        $('hide').disabled = !s.config.allowControls;
+        $('send').disabled = !s.config.allowControls;
+        $('stageNote').textContent = s.config.allowControls ? '' : 'Controls are off: messages can be saved but not shown.';
+        const msgs = s.config.stageMessages;
+        const pick = Math.min(s.state.message, msgs.length - 1);
+        $('msgs').replaceChildren(
+          ...msgs.map((m, i) => {
+            const row = el('div', { class: `msg-row${i === pick ? ' pick' : ''}` });
+            row.append(el('span', { class: 't' }, m));
+            if (i === pick) row.append(el('span', { class: 'pk' }, 'KEY'));
+            const show = el('button', { class: 'btn primary', disabled: !s.config.allowControls }, 'Show');
+            show.onclick = () => ask(`Show "${m}" on the stage displays?`, 'Show', 'primary', () => control({ action: 'stage', text: m }));
+            const key = el('button', { class: 'btn', disabled: i === pick }, 'On key');
+            key.onclick = () => rcs.send({ type: 'pick-message', index: i });
+            const up = el('button', { class: 'btn', disabled: i === 0, 'aria-label': 'Move up' }, '↑');
+            up.onclick = () => {
+              const next = [...msgs];
+              [next[i - 1], next[i]] = [next[i], next[i - 1]];
+              rcs.send({ type: 'messages', messages: next });
+            };
+            const del = el('button', { class: 'btn danger' }, 'Delete');
+            del.onclick = () => rcs.send({ type: 'messages', messages: msgs.filter((_, j) => j !== i) });
+            row.append(show, key, up, del);
+            return row;
+          })
+        );
+        if (!msgs.length) $('msgs').replaceChildren(el('p', {}, 'None yet. Type one above and Save for later.'));
+        $('save').disabled = msgs.length >= 10;
+      }
+
+      function drawSetup() {
+        $('compList').replaceChildren(
+          ...s.computers.map((c) => {
+            const box = el('div', { class: 'comp' });
+            const top = el('div', { class: 'top' });
+            top.append(el('span', { class: `dot ${c.connection}` }), el('span', {}, c.name), el('span', { class: 's' }, c.connection === 'connected' ? (c.version?.host ?? 'Connected') : c.statusText));
+            const label = el('input', { type: 'text', maxlength: '40', placeholder: 'ProPresenter\'s own name', autocomplete: 'off' });
+            label.value = c.label;
+            const host = el('input', { type: 'text', autocomplete: 'off' });
+            host.value = c.host;
+            const port = el('input', { type: 'number', min: '1', max: '65535' });
+            port.value = String(c.port);
+            const lf = el('label', { class: 'f' }, 'Name');
+            lf.append(label);
+            const two = el('div', { class: 'two' });
+            const hf = el('label', { class: 'f' }, 'Address');
+            hf.append(host);
+            const pf = el('label', { class: 'f' }, 'Port');
+            pf.append(port);
+            two.append(hf, pf);
+            const save = el('button', { class: 'btn primary' }, 'Save');
+            save.onclick = () => rcs.send({ type: 'edit', id: c.id, label: label.value, host: host.value.trim(), port: Number(port.value) });
+            const rm = el('button', { class: 'btn danger' }, 'Remove');
+            rm.onclick = () => ask(`Remove ${c.name} from this module? ProPresenter is not changed.`, 'Remove', 'danger', () => rcs.send({ type: 'remove', id: c.id }));
+            const row = el('div', { class: 'row' });
+            row.append(save, rm);
+            box.append(top, lf, two, row);
+            return box;
+          })
+        );
+        $('addBox').hidden = s.computers.length >= 2;
+        $('allow').checked = s.config.allowControls;
+        const c = s.computers.find((x) => x.id === s.computer);
+        const rows = [
+          ['Status', c ? (c.connection === 'connected' ? 'Connected' : c.statusText || c.connection) : 'No computer'],
+          ['ProPresenter', c?.version?.host || '—'],
+          ['Computer', c?.version ? `${c.version.name} · ${c.version.platform} ${c.version.os}` : '—'],
+          ['Updates', c?.connection === 'connected' ? (c.streaming ? 'Pushed by ProPresenter (status stream)' : 'Read every second (no status stream)') : '—']
+        ];
+        $('info').replaceChildren(...rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)]));
+
+        const ki = s.config.keyItems;
+        const send = (list) => rcs.send({ type: 'key-items', items: list });
+        $('order').replaceChildren(
+          ...s.keyItems.map((k, i) => {
+            const o = el('div', { class: 'o' });
+            o.append(el('span', { class: 'n' }, `${i + 1}`), el('span', { class: 't' }, `${k.kind === 'macro' ? 'Macro' : 'Look'}: ${k.name}`));
+            if (!k.found && s.ready) o.append(el('span', { class: 'miss' }, 'NOT ON THIS COMPUTER'));
+            const up = el('button', { disabled: i === 0, 'aria-label': 'Move up' }, '↑');
+            up.onclick = () => {
+              const next = [...ki];
+              [next[i - 1], next[i]] = [next[i], next[i - 1]];
+              send(next);
+            };
+            const dn = el('button', { disabled: i === ki.length - 1, 'aria-label': 'Move down' }, '↓');
+            dn.onclick = () => {
+              const next = [...ki];
+              [next[i + 1], next[i]] = [next[i], next[i + 1]];
+              send(next);
+            };
+            const x = el('button', { 'aria-label': 'Take off the keys' }, '✕');
+            x.onclick = () => send(ki.filter((_, j) => j !== i));
+            o.append(up, dn, x);
+            return o;
+          })
+        );
+        const on = (kind, m) => ki.some((k) => k.kind === kind && (k.uuid === m.uuid || k.name === m.name));
+        const all = [...s.macros.map((m) => ['macro', m]), ...s.looks.map((l) => ['look', l])];
+        $('picks').replaceChildren(
+          ...all.map(([kind, m]) => {
+            const row = el('label', { class: 'pick' });
+            const cb = el('input', { type: 'checkbox' });
+            cb.checked = on(kind, m);
+            cb.disabled = !cb.checked && ki.length >= 20;
+            cb.onchange = () => send(cb.checked ? [...ki, { kind, uuid: m.uuid, name: m.name }] : ki.filter((k) => !(k.kind === kind && (k.uuid === m.uuid || k.name === m.name))));
+            row.append(cb, el('span', { class: 'k' }, kind === 'macro' ? 'MACRO' : 'LOOK'), el('span', { class: 't' }, m.name));
+            return row;
+          })
+        );
+        if (!all.length) $('picks').replaceChildren(el('p', {}, s.ready ? 'This computer has no macros or looks.' : 'Connect to a computer to pick its macros and looks.'));
+      }
+
+      function draw() {
+        if (!s) return;
+        for (const id of PAGES) $('page-' + id).hidden = id !== page;
+        const cur = s.computers.find((x) => x.id === s.computer);
+        $('status').setAttribute('connection', cur?.connection ?? 'disconnected');
+        $('status').textContent = s.ready ? 'Connected' : '';
+        $('device').textContent = cur ? `${cur.name} · ${cur.host}:${cur.port}${cur.version?.host ? ` · ${cur.version.host}` : ''}` : '';
+        $('comps').replaceChildren(
+          ...(s.computers.length > 1
+            ? s.computers.map((c) => {
+                const b = el('button', { 'aria-pressed': String(c.id === s.computer) });
+                b.append(el('span', { class: `dot ${c.connection}` }), el('span', {}, c.name));
+                b.onclick = () => rcs.send({ type: 'computer', id: c.id });
+                return b;
+              })
+            : [])
+        );
+        const showOffline = !s.ready && page !== 'setup';
+        $('offline').hidden = !showOffline;
+        $('offlineText').textContent = cur ? cur.statusText || 'Connecting…' : 'No ProPresenter computer set. Add one on the Setup page.';
+        $('liveline').hidden = !s.ready || page === 'setup';
+        $('liveK').textContent = s.layers && !s.layers.slide ? 'LIVE · SLIDE CLEARED' : 'LIVE';
+        $('liveName').textContent = s.presentation?.name ?? 'Nothing live';
+        $('liveSub').textContent = s.presentation
+          ? [s.slideIndex !== null ? `slide ${s.slideIndex + 1} of ${s.presentation.count}` : '', s.presentation.arrangement, s.activePlaylist?.playlist?.name].filter(Boolean).join(' · ')
+          : '';
+        $('prev').disabled = !s.config.allowControls || s.atStart;
+        $('next').disabled = !s.config.allowControls || (s.atEnd && !s.nextItem);
+        $('next').textContent = s.atEnd && s.nextItem ? 'NEXT ITEM ▶' : 'NEXT ▶';
+        if (showOffline) {
+          for (const id of PAGES) if (id !== 'setup') $('page-' + id).hidden = true;
+          return;
+        }
+        if (page === 'slides') drawSlides();
+        if (page === 'playlist') drawPlaylist();
+        if (page === 'timers') drawTimers();
+        if (page === 'stage') drawStage();
+        if (page === 'setup') drawSetup();
+      }
+
+      function show(p) {
+        page = PAGES.includes(p) ? p : 'slides';
+        draw();
+      }
+
+      $('prev').onclick = () => control({ action: 'previous' });
+      $('next').onclick = () => control({ action: 'next' });
+      $('hide').onclick = () => ask('Hide the stage message?', 'Hide', 'danger', () => control({ action: 'stage-hide' }));
+      $('send').onclick = () => {
+        const text = $('text').value.trim();
+        if (!text) return;
+        ask(`Show "${text}" on the stage displays?`, 'Show', 'primary', () => control({ action: 'stage', text }));
+      };
+      $('save').onclick = () => {
+        const text = $('text').value.trim();
+        if (!text || s.config.stageMessages.includes(text)) return;
+        rcs.send({ type: 'messages', messages: [...s.config.stageMessages, text] });
+        $('text').value = '';
+      };
+      $('reconnect').onclick = () => rcs.send({ type: 'reconnect' });
+      $('allow').addEventListener('change', (e) => rcs.send({ type: 'allow', on: e.detail }));
+      $('add').onclick = () => {
+        const host = $('newHost').value.trim();
+        if (!host) return;
+        rcs.send({ type: 'add', host, port: $('newPort').value ? Number($('newPort').value) : undefined, label: $('newLabel').value });
+        $('newHost').value = $('newPort').value = $('newLabel').value = '';
+      };
+
+      const info = await rcs.ready();
+      rcs.on('page', show);
+      rcs.on('message', (m) => {
+        if (m?.type === 'snapshot') {
+          if (s && s.computer !== m.computer) {
+            playlist = null;
+            browse = null;
+            items.clear();
+            browsed.clear();
+          }
+          s = m;
+          // Typing a duration or a message is not interrupted by the once-a-second timer updates.
+          if (page === 'timers' && document.activeElement?.dataset?.timer) return;
+          return draw();
+        }
+        if (m?.type === 'thumb') {
+          if (!m.url) return;
+          thumbs.set(`${m.computer}/${m.uuid}/${m.cue}/${m.quality}`, m.url);
+          if (thumbs.size > 600) thumbs.delete(thumbs.keys().next().value);
+          // Fill in the picture where it is shown, without redrawing the page.
+          for (const pic of document.querySelectorAll(`.pic[data-uuid="${CSS.escape(m.uuid)}"][data-cue="${m.cue}"]`)) {
+            pic.replaceChildren(el('img', { src: m.url, alt: '' }));
+          }
+          return;
+        }
+        if (m?.type === 'items') {
+          items.set(m.uuid, m.items);
+          if (page === 'playlist') drawPlaylist();
+          return;
+        }
+        if (m?.type === 'slides') {
+          browsed.set(m.uuid, { name: m.name, slides: m.slides, error: m.error });
+          if (page === 'playlist') drawPlaylist();
+        }
+      });
+      show(info.page);
+      rcs.send({ type: 'hello' });
+    </script>
+  </body>
+</html>

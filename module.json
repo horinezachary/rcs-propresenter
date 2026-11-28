@@ -1,0 +1,40 @@
+{
+  "id": "propresenter",
+  "name": "ProPresenter",
+  "version": "0.1.0",
+  "description": "ProPresenter slides, playlist, timers and stage message, with NEXT on the keys",
+  "icon": "assets/icon.svg",
+  "theme": {
+    "accent": "#E8892B"
+  },
+  "apiVersion": 1,
+  "entry": "dist/index.js",
+  "ui": "ui",
+  "configSchema": "config.schema.json",
+  "defaults": "config.defaults.json",
+  "web": {
+    "ui": "web",
+    "pages": [
+      {
+        "id": "slides",
+        "label": "Slides"
+      },
+      {
+        "id": "playlist",
+        "label": "Playlist"
+      },
+      {
+        "id": "timers",
+        "label": "Timers"
+      },
+      {
+        "id": "stage",
+        "label": "Stage"
+      },
+      {
+        "id": "setup",
+        "label": "Setup"
+      }
+    ]
+  }
+}

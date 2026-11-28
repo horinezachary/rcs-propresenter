@@ -1,0 +1,639 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :root { --live: #E8892B; --next: #4FA3E0; --run: #2FB463; --over: #E5534B; }
+      html, body { height: 100%; overflow: hidden; }
+      main { height: 100%; display: flex; flex-direction: column; padding: 14px 28px 16px; gap: 12px; box-sizing: border-box; }
+      header { display: flex; align-items: center; gap: 14px; min-height: 56px; }
+      h1 { margin: 0; font-size: 26px; font-weight: 700; white-space: nowrap; }
+      .grow { flex: 1; min-width: 0; }
+      .live { display: flex; flex-direction: column; min-width: 0; }
+      .live .k { font: 700 11px var(--rcs-font); letter-spacing: 0.1em; color: var(--live); }
+      .live .v { font: 700 19px var(--rcs-font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .live .s { font: 13px var(--rcs-mono); color: var(--rcs-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .seg { display: flex; gap: 6px; }
+      .seg button { height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--rcs-border); background: var(--rcs-surface); color: var(--rcs-text); font: 600 15px var(--rcs-font);
+        cursor: pointer; white-space: nowrap; display: flex; align-items: center; gap: 8px; }
+      .seg button[aria-pressed=true] { border-color: var(--live); color: var(--live); }
+      .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--rcs-muted); flex: none; }
+      .dot.connected { background: var(--rcs-ok); } .dot.disconnected { background: var(--rcs-error); } .dot.connecting { background: var(--rcs-warn); }
+      .act { height: 56px; min-width: 132px; border-radius: 12px; border: 1px solid var(--rcs-border); font: 800 20px var(--rcs-font); letter-spacing: 0.05em; cursor: pointer;
+        background: var(--rcs-surface); color: var(--rcs-text); white-space: nowrap; }
+      .act.next { background: var(--live); color: #16181C; border-color: transparent; min-width: 170px; }
+      .act:disabled { opacity: 0.35; cursor: default; }
+      .cap { font-size: 13px; font-weight: 600; letter-spacing: 0.08em; color: var(--rcs-muted); white-space: nowrap; }
+      .note { margin: 0; color: var(--rcs-muted); font-size: 14px; }
+      .armed { color: #FFC266; font: 700 14px var(--rcs-font); white-space: nowrap; }
+      .empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; }
+      .empty p { margin: 0; color: var(--rcs-muted); font-size: 17px; max-width: 760px; line-height: 1.5; }
+      .bar { display: flex; align-items: center; gap: 12px; min-height: 28px; }
+      .pager { display: flex; align-items: center; gap: 10px; font: 13px var(--rcs-mono); color: var(--rcs-muted); }
+      .pager button, .side { min-width: 56px; height: 40px; border-radius: 10px; border: 1px solid var(--rcs-border); background: var(--rcs-surface); color: var(--rcs-text);
+        font: 600 16px var(--rcs-font); cursor: pointer; }
+      .pager button:disabled, .side:disabled { opacity: 0.3; }
+
+      /* Slides: the filmstrip. */
+      #view-slides { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+      .stripwrap { display: flex; align-items: stretch; gap: 10px; }
+      .side { height: auto; min-width: 48px; font-size: 22px; }
+      .strip { flex: 1; min-width: 0; display: grid; gap: 12px; grid-auto-rows: auto; }
+      .slide { position: relative; border-radius: 10px; border: 2px solid transparent; background: var(--rcs-surface); padding: 0; cursor: pointer; overflow: hidden;
+        display: flex; flex-direction: column; text-align: left; color: var(--rcs-text); font: inherit; min-width: 0; }
+      .slide .pic { aspect-ratio: 16 / 9; width: 100%; background: #0b0c10; display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative; }
+      .slide .pic img { width: 100%; height: 100%; object-fit: contain; display: block; }
+      .slide .pic .txt { color: #ddd; font: 600 13px var(--rcs-font); text-align: center; padding: 8px; white-space: pre-line; overflow: hidden; max-height: 100%; }
+      .slide .lbl { display: flex; align-items: center; gap: 8px; padding: 5px 8px; font: 600 13px var(--rcs-font); border-top: 4px solid var(--g, var(--rcs-border)); min-width: 0; }
+      .slide .lbl .n { font: 12px var(--rcs-mono); color: var(--rcs-muted); }
+      .slide .lbl .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+      .slide.live { border-color: var(--live); box-shadow: 0 0 0 2px color-mix(in srgb, var(--live) 40%, transparent); }
+      .slide.next { border-color: var(--next); }
+      .slide .tag { position: absolute; top: 6px; left: 6px; font: 800 11px var(--rcs-font); letter-spacing: 0.08em; padding: 2px 7px; border-radius: 6px; z-index: 1; }
+      .slide.live .tag { background: var(--live); color: #16181C; }
+      .slide.next .tag { background: var(--next); color: #0d1620; }
+      .slide.pending .pic::after { content: 'TAP AGAIN TO SHOW'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+        background: rgba(20, 14, 4, 0.78); color: #FFC266; font: 800 15px var(--rcs-font); letter-spacing: 0.06em; }
+      .slide.off { opacity: 0.4; }
+      .texts { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+      .tbox { border: 1px solid var(--rcs-border); border-radius: 12px; padding: 8px 14px; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 4px; }
+      .tbox .k { font: 800 11px var(--rcs-font); letter-spacing: 0.1em; }
+      .tbox.live .k { color: var(--live); } .tbox.next .k { color: var(--next); }
+      .tbox .v { font: 600 18px var(--rcs-font); white-space: pre-line; overflow: hidden; line-height: 1.3; }
+      .tbox .notes { font: 14px var(--rcs-font); color: var(--rcs-muted); white-space: pre-line; overflow: hidden; }
+
+      /* Playlist. */
+      #view-playlist { flex: 1; min-height: 0; display: grid; grid-template-columns: 330px 1fr; gap: 20px; }
+      .lists { display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow: hidden; }
+      .lists button { min-height: 44px; border-radius: 10px; border: 1px solid var(--rcs-border); background: var(--rcs-surface); color: var(--rcs-text); text-align: left;
+        padding: 0 12px; font: 600 15px var(--rcs-font); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 8px; }
+      .lists button[aria-pressed=true] { border-color: var(--live); color: var(--live); }
+      .lists .grp { font: 600 12px var(--rcs-font); letter-spacing: 0.08em; color: var(--rcs-muted); padding: 6px 4px 0; }
+      .lists .lv { margin-left: auto; font: 800 10px var(--rcs-font); letter-spacing: 0.1em; color: var(--live); }
+      .itemsbox { display: flex; flex-direction: column; gap: 8px; min-height: 0; min-width: 0; }
+      .items { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 64px; gap: 10px; align-content: start; }
+      .item { border-radius: 10px; border: 1px solid var(--rcs-border); background: var(--rcs-surface); color: var(--rcs-text); text-align: left; padding: 6px 12px; cursor: pointer;
+        display: flex; flex-direction: column; justify-content: center; gap: 2px; font: inherit; min-width: 0; position: relative; }
+      .item .t { font: 700 16px var(--rcs-font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .item .s { font: 12px var(--rcs-mono); color: var(--rcs-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .item.header { border: none; background: transparent; cursor: default; border-left: 5px solid var(--h, var(--rcs-border)); border-radius: 4px; }
+      .item.header .t { font-size: 14px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--rcs-muted); }
+      .item.live { border: 2px solid var(--live); background: color-mix(in srgb, var(--live) 16%, var(--rcs-surface)); }
+      .item.live .s { color: var(--live); }
+      .item.pending::after { content: 'TAP AGAIN'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 9px;
+        background: rgba(20, 14, 4, 0.85); color: #FFC266; font: 800 14px var(--rcs-font); letter-spacing: 0.06em; }
+      .item.hid { opacity: 0.45; }
+
+      /* Timers. */
+      #view-timers { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+      .timers { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: 150px; gap: 12px; align-content: start; }
+      .timer { border: 1px solid var(--rcs-border); border-radius: 14px; background: var(--rcs-surface); padding: 10px 14px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+      .timer .nm { font: 700 16px var(--rcs-font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .timer .clk { font: 700 36px var(--rcs-mono); letter-spacing: -0.02em; line-height: 1.1; }
+      .timer .st { font: 12px var(--rcs-mono); color: var(--rcs-muted); }
+      .timer.running { border-color: var(--run); } .timer.running .clk { color: var(--run); }
+      .timer.over { border-color: var(--over); } .timer.over .clk { color: var(--over); }
+      .timer .btns { display: flex; gap: 8px; margin-top: auto; }
+      .timer .btns button { flex: 1; height: 40px; border-radius: 9px; border: 1px solid var(--rcs-border); background: var(--rcs-bg); color: var(--rcs-text); font: 700 14px var(--rcs-font); cursor: pointer; }
+      .timer .btns button.pending { background: #3A2A0E; color: #FFC266; border-color: #FFC266; }
+      .timer .btns button:disabled { opacity: 0.35; }
+
+      /* Stage. */
+      #view-stage { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+      .onstage { border: 2px solid var(--rcs-border); border-radius: 14px; padding: 14px 18px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+      .onstage.on { border-color: var(--live); }
+      .onstage .msg { flex: 1; min-height: 0; overflow: hidden; font: 700 30px var(--rcs-font); line-height: 1.25; }
+      .onstage .msg.none { color: var(--rcs-muted); font-size: 20px; font-weight: 500; }
+      .msgs { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow: hidden; }
+      .msgs button { min-height: 48px; border-radius: 10px; border: 1px solid var(--rcs-border); background: var(--rcs-surface); color: var(--rcs-text); text-align: left; padding: 0 14px;
+        font: 600 16px var(--rcs-font); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .msgs button[aria-pressed=true] { border-color: var(--live); color: var(--live); }
+      .row { display: flex; gap: 10px; align-items: center; }
+
+      /* Setup. */
+      #view-setup { flex: 1; min-height: 0; display: grid; grid-template-columns: 500px 300px 1fr; gap: 28px; align-items: start; overflow: hidden; }
+      .col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+      .comp { border: 1px solid var(--rcs-border); border-radius: 12px; padding: 8px 12px 10px; display: grid; grid-template-columns: 1fr 110px 112px; gap: 6px 10px; align-items: end; }
+      .comp rcs-button { margin-bottom: 4px; }
+      .comp .top { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font: 700 16px var(--rcs-font); }
+      .comp .top .s { font: 12px var(--rcs-mono); color: var(--rcs-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+      .toggle { display: flex; align-items: center; gap: 14px; font-size: 17px; }
+      .picks { display: flex; flex-wrap: wrap; gap: 8px; }
+      .picks button { min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--rcs-border); background: var(--rcs-surface); color: var(--rcs-text);
+        font: 600 14px var(--rcs-font); cursor: pointer; display: flex; align-items: center; gap: 8px; max-width: 240px; }
+      .picks button span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .picks button[aria-pressed=true] { border-color: var(--live); background: color-mix(in srgb, var(--live) 14%, var(--rcs-surface)); }
+      .picks .k { font: 700 10px var(--rcs-font); letter-spacing: 0.08em; color: var(--rcs-muted); }
+      dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 7px 18px; font-size: 15px; }
+      dt { color: var(--rcs-muted); }
+      dd { margin: 0; font-family: var(--rcs-mono); overflow-wrap: anywhere; }
+
+      /* A taller screen (fullPanel, 1824×1080): more filmstrip rows, more items and timers. The 440 bar never matches. */
+      @media (min-height: 700px) {
+        .texts { flex: 1 1 230px; min-height: 230px; }
+        .tbox .v { font-size: 30px; line-height: 1.35; }
+        .items { grid-auto-rows: 72px; }
+        .timers { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 190px; }
+        .timer .clk { font-size: 56px; }
+        #view-setup { overflow-y: auto; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>ProPresenter</h1>
+        <div class="seg" id="comps"></div>
+        <rcs-status id="status" connection="disconnected"></rcs-status>
+        <div class="live grow" id="liveBox" hidden><span class="k">LIVE</span><span class="v" id="liveName"></span><span class="s" id="liveSub"></span></div>
+        <div class="grow" id="liveGap"></div>
+        <span class="armed" id="armed" hidden></span>
+        <button class="act" id="prev" hidden>◀ PREV</button>
+        <button class="act next" id="next" hidden>NEXT ▶</button>
+      </header>
+
+      <div class="empty" id="offline" hidden>
+        <p id="offlineText"></p>
+        <rcs-button id="toSetup" variant="primary">Open Setup</rcs-button>
+      </div>
+
+      <section id="view-slides">
+        <div class="stripwrap">
+          <button class="side" id="back" aria-label="Earlier slides">◀</button>
+          <div class="strip" id="strip"></div>
+          <button class="side" id="fwd" aria-label="Later slides">▶</button>
+        </div>
+        <div class="texts">
+          <div class="tbox live"><span class="k" id="curK">LIVE</span><span class="v" id="curText"></span><span class="notes" id="curNotes"></span></div>
+          <div class="tbox next"><span class="k" id="nextK">NEXT</span><span class="v" id="nextText"></span></div>
+        </div>
+      </section>
+
+      <section id="view-playlist" hidden>
+        <div class="lists" id="lists"></div>
+        <div class="itemsbox">
+          <div class="bar"><span class="cap" id="itemsCap">ITEMS</span><span class="note" id="itemsNote"></span><div class="grow"></div><div class="pager" id="itemPager"></div></div>
+          <div class="items" id="items"></div>
+        </div>
+      </section>
+
+      <section id="view-timers" hidden>
+        <div class="bar"><span class="cap">TIMERS</span><span class="note" id="timersNote"></span><div class="grow"></div><div class="pager" id="timerPager"></div></div>
+        <div class="timers" id="timers"></div>
+      </section>
+
+      <section id="view-stage" hidden>
+        <div class="onstage" id="onstage">
+          <span class="cap">ON THE STAGE DISPLAYS</span>
+          <div class="msg" id="stageNow"></div>
+          <div class="row"><rcs-button id="hide" variant="danger">Hide message</rcs-button><span class="note" id="stageNote"></span></div>
+        </div>
+        <div class="col">
+          <span class="cap">SAVED MESSAGES</span>
+          <div class="msgs" id="msgs"></div>
+          <div class="row"><rcs-button id="showMsg" variant="primary">Show on stage</rcs-button><span class="note">Pick one for the stage key. Type new ones in the web view.</span></div>
+        </div>
+      </section>
+
+      <section id="view-setup" hidden>
+        <div class="col">
+          <div class="col" id="compList" style="gap: 8px"></div>
+          <div class="comp" id="addBox">
+            <div class="top">Add a computer<span class="s">port: ProPresenter › Settings › Network</span></div>
+            <rcs-field id="newHost" label="Address" kind="ip" placeholder="192.168.0.20"></rcs-field>
+            <rcs-field id="newPort" label="Port" kind="number" placeholder="1025"></rcs-field>
+            <rcs-button id="add" size="small">Add</rcs-button>
+          </div>
+        </div>
+        <div class="col">
+          <label class="toggle"><rcs-toggle id="allow" label="Allow controls"></rcs-toggle>Allow controls</label>
+          <p class="note" style="white-space: normal">Off: the module only reads. On: NEXT and PREV act on one press; every other key and button asks for a second press.</p>
+          <rcs-button id="reconnect" size="small">Reconnect</rcs-button>
+          <dl id="info"></dl>
+        </div>
+        <div class="col">
+          <span class="cap">ON KEYS 1-5 (MACROS AND LOOKS)</span>
+          <div class="picks" id="picks"></div>
+          <p class="note" id="picksNote"></p>
+        </div>
+      </section>
+    </main>
+
+    <script type="module">
+      const $ = (id) => document.getElementById(id);
+      const isTall = () => window.innerHeight >= 700;
+      const CONFIRM_MS = 3000;
+      let s = null;
+      let start = 0; // first slide in the filmstrip
+      let follow = true; // the filmstrip follows the live slide until the operator pages it
+      let lastLive = null;
+      let pending = null; // { key, at }: a tap waiting for its second tap
+      let playlist = null; // the playlist the Playlist view shows; null: the live one
+      let items = new Map(); // playlist uuid -> items
+      let itemPage = 0;
+      let timerPage = 0;
+      const thumbs = new Map();
+      const asked = new Set();
+
+      function el(tag, attrs = {}, text) {
+        const e = document.createElement(tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          if (v === true) e.setAttribute(k, '');
+          else if (v !== false && v != null) e.setAttribute(k, String(v));
+        }
+        if (text != null) e.textContent = text;
+        return e;
+      }
+
+      /** First tap marks the target; a second tap on it within 3 s runs it. */
+      function confirmTap(key, run) {
+        if (!s?.config.allowControls) return;
+        if (pending && pending.key === key && performance.now() - pending.at < CONFIRM_MS) {
+          pending = null;
+          run();
+        } else {
+          pending = { key, at: performance.now() };
+          setTimeout(() => {
+            if (pending?.key === key && performance.now() - pending.at >= CONFIRM_MS - 20) {
+              pending = null;
+              draw();
+            }
+          }, CONFIRM_MS);
+        }
+        draw();
+      }
+      const isPending = (key) => pending?.key === key;
+      const control = (cmd) => rcs.send({ type: 'control', computer: s.computer, cmd });
+
+      function thumb(uuid, cue, q) {
+        const k = `${s.computer}/${uuid}/${cue}/${q}`;
+        return thumbs.get(k);
+      }
+      function wantThumbs(uuid, cues, q) {
+        const need = cues.filter((c) => !thumbs.has(`${s.computer}/${uuid}/${c}/${q}`) && !asked.has(`${s.computer}/${uuid}/${c}/${q}`));
+        if (!need.length) return;
+        for (const c of need) asked.add(`${s.computer}/${uuid}/${c}/${q}`);
+        rcs.send({ type: 'thumbs', computer: s.computer, uuid, cues: need, quality: q });
+      }
+
+      // ---- Slides ---------------------------------------------------------------------------
+      function stripShape() {
+        const w = ($('strip').clientWidth || 1600);
+        const cols = Math.max(3, Math.floor((w + 12) / (isTall() ? 300 : 258)));
+        let rows = 1;
+        if (isTall()) {
+          const cardH = ((w - 12 * (cols - 1)) / cols) * (9 / 16) + 34;
+          const avail = window.innerHeight - 14 - 56 - 12 - 10 - 230 - 16 - 10;
+          rows = Math.max(1, Math.min(4, Math.floor((avail + 12) / (cardH + 12))));
+        }
+        return { cols, rows, per: cols * rows };
+      }
+
+      function drawSlides() {
+        const slides = s.slides;
+        const live = s.slideIndex;
+        const { cols, per } = stripShape();
+        $('strip').style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+        if (live !== lastLive) follow = true;
+        lastLive = live;
+        if (follow && live !== null) start = Math.max(0, Math.min(live - 1, slides.length - per));
+        start = Math.max(0, Math.min(start, Math.max(0, slides.length - per)));
+        const shown = slides.slice(start, start + per);
+        const q = isTall() ? 400 : 240;
+        if (s.presentation) wantThumbs(s.presentation.uuid, [...new Set(shown.map((x) => x.c))], q);
+        $('strip').replaceChildren(
+          ...shown.map((sl) => {
+            const isLive = sl.i === live && s.layers?.slide !== false;
+            const isNext = live !== null && sl.i === live + 1;
+            const key = `slide:${s.presentation.uuid}:${sl.i}`;
+            const b = el('button', { class: `slide${isLive ? ' live' : isNext ? ' next' : ''}${isPending(key) ? ' pending' : ''}${sl.e ? '' : ' off'}` });
+            b.style.setProperty('--g', sl.k ?? 'var(--rcs-border)');
+            if (isLive || isNext) b.append(el('span', { class: 'tag' }, isLive ? 'LIVE' : 'NEXT'));
+            const pic = el('div', { class: 'pic' });
+            const url = thumb(s.presentation.uuid, sl.c, q);
+            if (url) pic.append(el('img', { src: url, alt: '' }));
+            else pic.append(el('div', { class: 'txt' }, sl.t));
+            const lbl = el('div', { class: 'lbl' });
+            lbl.append(el('span', { class: 'n' }, String(sl.i + 1)), el('span', { class: 't' }, sl.l || sl.g || ' '));
+            b.append(pic, lbl);
+            b.onclick = () => confirmTap(key, () => control({ action: 'slide', index: sl.i }));
+            return b;
+          })
+        );
+        if (!slides.length) $('strip').replaceChildren(el('p', { class: 'note' }, s.presentation ? 'This presentation has no slides.' : 'No presentation is live.'));
+        $('back').disabled = start <= 0;
+        $('fwd').disabled = start + per >= slides.length;
+        $('back').onclick = () => ((follow = false), (start = Math.max(0, start - per)), drawSlides());
+        $('fwd').onclick = () => ((follow = false), (start = start + per), drawSlides());
+        const cleared = s.layers && !s.layers.slide;
+        $('curK').textContent = cleared ? 'LIVE · CLEARED' : `LIVE${live !== null ? ` · ${live + 1} of ${slides.length}` : ''}`;
+        $('curText').textContent = cleared ? '' : (s.current?.text ?? '');
+        $('curNotes').textContent = s.current?.notes ?? '';
+        $('nextK').textContent = s.atEnd ? (s.nextItem ? 'NEXT ITEM' : 'NEXT') : 'NEXT';
+        $('nextText').textContent = s.atEnd ? (s.nextItem ? s.nextItem.name : 'End of the presentation') : (s.next?.text ?? '');
+      }
+
+      // ---- Playlist -------------------------------------------------------------------------
+      function flatLists(nodes, depth = 0, out = []) {
+        for (const n of nodes) {
+          out.push({ node: n, depth });
+          if (n.children?.length) flatLists(n.children, depth + 1, out);
+        }
+        return out;
+      }
+
+      function drawPlaylist() {
+        const liveUuid = s.activePlaylist?.playlist?.uuid ?? null;
+        const sel = playlist ?? liveUuid ?? s.playlists.find((p) => p.type !== 'group')?.id.uuid ?? null;
+        const flat = flatLists(s.playlists);
+        $('lists').replaceChildren(
+          ...flat.slice(0, isTall() ? 18 : 7).map(({ node, depth }) => {
+            if (node.type === 'group') {
+              const g = el('div', { class: 'grp' }, node.id.name.toUpperCase());
+              g.style.paddingLeft = `${4 + depth * 14}px`;
+              return g;
+            }
+            const b = el('button', { 'aria-pressed': String(node.id.uuid === sel) });
+            b.style.paddingLeft = `${12 + depth * 14}px`;
+            b.append(el('span', {}, node.id.name));
+            if (node.id.uuid === liveUuid) b.append(el('span', { class: 'lv' }, 'LIVE'));
+            b.onclick = () => {
+              playlist = node.id.uuid;
+              itemPage = 0;
+              if (node.id.uuid !== liveUuid) rcs.send({ type: 'items', uuid: node.id.uuid });
+              drawPlaylist();
+            };
+            return b;
+          })
+        );
+        if (!flat.length) $('lists').replaceChildren(el('p', { class: 'note' }, 'No playlists.'));
+        const list = sel === liveUuid ? s.activeItems : items.get(sel);
+        const name = flat.find((f) => f.node.id.uuid === sel)?.node.id.name ?? '';
+        $('itemsCap').textContent = name ? name.toUpperCase() : 'ITEMS';
+        $('itemsNote').textContent = s.config.allowControls ? 'Tap an item twice to show it from its first slide.' : 'Controls are off.';
+        if (!list) {
+          $('items').replaceChildren(el('p', { class: 'note' }, sel ? 'Reading…' : 'Pick a playlist.'));
+          $('itemPager').replaceChildren();
+          return;
+        }
+        const per = 4 * (isTall() ? 10 : 4);
+        const pages = Math.max(1, Math.ceil(list.length / per));
+        const liveItem = sel === liveUuid ? s.activePlaylist?.item?.uuid : null;
+        // Follow the live item.
+        if (liveItem && playlist === null) {
+          const i = list.findIndex((x) => x.uuid === liveItem);
+          if (i >= 0) itemPage = Math.floor(i / per);
+        }
+        itemPage = Math.min(itemPage, pages - 1);
+        $('items').replaceChildren(
+          ...list.slice(itemPage * per, (itemPage + 1) * per).map((it) => {
+            const idx = list.indexOf(it);
+            if (it.type === 'header') {
+              const h = el('div', { class: 'item header' });
+              if (it.color) h.style.setProperty('--h', it.color);
+              h.append(el('span', { class: 't' }, it.name));
+              return h;
+            }
+            const key = `item:${sel}:${idx}`;
+            const b = el('button', { class: `item${it.uuid === liveItem ? ' live' : ''}${isPending(key) ? ' pending' : ''}${it.hidden ? ' hid' : ''}` });
+            b.append(el('span', { class: 't' }, it.name), el('span', { class: 's' }, [it.uuid === liveItem ? 'LIVE' : '', it.type, it.arrangement].filter(Boolean).join(' · ')));
+            b.onclick = () => confirmTap(key, () => control({ action: 'item', playlist: sel, item: idx }));
+            return b;
+          })
+        );
+        const box = $('itemPager');
+        box.replaceChildren();
+        if (pages > 1) {
+          const prev = el('button', { 'aria-label': 'Previous page' }, '◀');
+          const next = el('button', { 'aria-label': 'Next page' }, '▶');
+          prev.disabled = itemPage === 0;
+          next.disabled = itemPage >= pages - 1;
+          prev.onclick = () => ((playlist = sel), (itemPage -= 1), drawPlaylist());
+          next.onclick = () => ((playlist = sel), (itemPage += 1), drawPlaylist());
+          box.append(prev, el('span', {}, `${itemPage + 1} / ${pages}`), next);
+        }
+      }
+
+      // ---- Timers ---------------------------------------------------------------------------
+      function drawTimers() {
+        const per = isTall() ? 16 : 12;
+        const pages = Math.max(1, Math.ceil(s.timers.length / per));
+        timerPage = Math.min(timerPage, pages - 1);
+        $('timersNote').textContent = s.config.allowControls ? 'Start, Stop and Reset ask for a second tap.' : 'Controls are off.';
+        $('timers').replaceChildren(
+          ...s.timers.slice(timerPage * per, (timerPage + 1) * per).map((t) => {
+            const running = t.state === 'running' || t.state === 'overrunning';
+            const over = t.seconds < 0 || t.state === 'overrunning' || t.state === 'overran';
+            const box = el('div', { class: `timer${over ? ' over' : running ? ' running' : ''}` });
+            const kind = t.kind === 'countdown' ? `countdown ${clock(t.duration)}` : t.kind === 'countdown_to_time' ? 'to a time of day' : t.kind === 'elapsed' ? 'elapsed' : '';
+            box.append(el('span', { class: 'nm' }, t.name), el('span', { class: 'clk' }, t.clock || '—'), el('span', { class: 'st' }, [t.state, kind].filter(Boolean).join(' · ')));
+            const btns = el('div', { class: 'btns' });
+            const op = running ? 'stop' : 'start';
+            for (const [o, label] of [[op, running ? 'Stop' : 'Start'], ['reset', 'Reset']]) {
+              const key = `timer:${t.uuid}:${o}`;
+              const b = el('button', { class: isPending(key) ? 'pending' : '' }, isPending(key) ? 'Again' : label);
+              b.disabled = !s.config.allowControls;
+              b.onclick = () => confirmTap(key, () => control({ action: 'timer', uuid: t.uuid, op: o }));
+              btns.append(b);
+            }
+            box.append(btns);
+            return box;
+          })
+        );
+        if (!s.timers.length) $('timers').replaceChildren(el('p', { class: 'note' }, 'ProPresenter has no timers.'));
+        const box = $('timerPager');
+        box.replaceChildren();
+        if (pages > 1) {
+          const prev = el('button', {}, '◀');
+          const next = el('button', {}, '▶');
+          prev.disabled = timerPage === 0;
+          next.disabled = timerPage >= pages - 1;
+          prev.onclick = () => ((timerPage -= 1), drawTimers());
+          next.onclick = () => ((timerPage += 1), drawTimers());
+          box.append(prev, el('span', {}, `${timerPage + 1} / ${pages}`), next);
+        }
+      }
+      function clock(sec) {
+        if (sec == null) return '';
+        const a = Math.abs(sec);
+        const h = Math.floor(a / 3600);
+        const m = Math.floor((a % 3600) / 60);
+        const p = (n) => String(n).padStart(2, '0');
+        return `${h ? `${h}:` : ''}${p(m)}:${p(a % 60)}`;
+      }
+
+      // ---- Stage ----------------------------------------------------------------------------
+      function drawStage() {
+        const on = !!s.stageMessage;
+        $('onstage').classList.toggle('on', on);
+        $('stageNow').textContent = on ? s.stageMessage : 'No stage message';
+        $('stageNow').className = on ? 'msg' : 'msg none';
+        $('hide').hidden = !on;
+        $('hide').textContent = isPending('stage-hide') ? 'Tap again to hide' : 'Hide message';
+        $('hide').disabled = !s.config.allowControls;
+        $('stageNote').textContent = s.config.allowControls ? '' : 'Controls are off.';
+        const msgs = s.config.stageMessages;
+        const pick = Math.min(s.state.message, msgs.length - 1);
+        $('msgs').replaceChildren(
+          ...msgs.slice(0, isTall() ? 10 : 5).map((m, i) => {
+            const b = el('button', { 'aria-pressed': String(i === pick) }, m);
+            b.onclick = () => rcs.send({ type: 'pick-message', index: i });
+            return b;
+          })
+        );
+        if (!msgs.length) $('msgs').replaceChildren(el('p', { class: 'note' }, 'No saved messages yet. Add them on the web view Stage page.'));
+        $('showMsg').hidden = !msgs.length;
+        $('showMsg').disabled = !s.config.allowControls;
+        $('showMsg').textContent = isPending('stage-show') ? 'Tap again to show' : 'Show on stage';
+      }
+
+      // ---- Setup ----------------------------------------------------------------------------
+      function drawSetup() {
+        $('compList').replaceChildren(
+          ...s.computers.map((c) => {
+            const box = el('div', { class: 'comp' });
+            const top = el('div', { class: 'top' });
+            top.append(el('span', { class: `dot ${c.connection}` }), el('span', {}, c.name), el('span', { class: 's' }, c.connection === 'connected' ? (c.version?.host ?? '') : c.statusText));
+            const host = el('rcs-field', { label: 'Address', kind: 'ip', value: c.host });
+            const port = el('rcs-field', { label: 'Port', kind: 'number', value: String(c.port) });
+            host.addEventListener('change', (e) => rcs.send({ type: 'edit', id: c.id, host: e.detail }));
+            port.addEventListener('change', (e) => rcs.send({ type: 'edit', id: c.id, port: Number(e.detail) }));
+            const rm = el('rcs-button', { size: 'small', variant: 'danger' }, isPending(`rm:${c.id}`) ? 'Tap again' : 'Remove');
+            rm.onclick = () => {
+              if (isPending(`rm:${c.id}`)) {
+                pending = null;
+                rcs.send({ type: 'remove', id: c.id });
+              } else {
+                pending = { key: `rm:${c.id}`, at: performance.now() };
+                setTimeout(() => (pending?.key === `rm:${c.id}` ? ((pending = null), draw()) : 0), CONFIRM_MS);
+                draw();
+              }
+            };
+            box.append(top, host, port, rm);
+            return box;
+          })
+        );
+        $('addBox').hidden = s.computers.length >= 2;
+        $('allow').checked = s.config.allowControls;
+        const c = s.computers.find((x) => x.id === s.computer);
+        const rows = [
+          ['Status', c ? (c.connection === 'connected' ? 'Connected' : c.statusText || c.connection) : 'No computer'],
+          ['ProPresenter', c?.version?.host || '—'],
+          ['Computer', c?.version ? `${c.version.name} · ${c.version.platform} ${c.version.os}` : '—'],
+          ['Updates', c?.connection === 'connected' ? (c.streaming ? 'Pushed by ProPresenter' : 'Read every second') : '—']
+        ];
+        $('info').replaceChildren(...rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)]));
+        const on = (kind, uuid, name) => s.config.keyItems.some((k) => k.kind === kind && (k.uuid === uuid || k.name === name));
+        const toggle = (kind, uuid, name) => {
+          const list = s.config.keyItems.filter((k) => !(k.kind === kind && (k.uuid === uuid || k.name === name)));
+          if (list.length === s.config.keyItems.length) list.push({ kind, uuid, name });
+          rcs.send({ type: 'key-items', items: list });
+        };
+        const all = [...s.macros.map((m) => ['macro', m]), ...s.looks.map((l) => ['look', l])];
+        $('picks').replaceChildren(
+          ...all.slice(0, isTall() ? 40 : 14).map(([kind, m]) => {
+            const b = el('button', { 'aria-pressed': String(on(kind, m.uuid, m.name)) });
+            b.append(el('span', { class: 'k' }, kind === 'macro' ? 'MACRO' : 'LOOK'), el('span', {}, m.name));
+            b.onclick = () => toggle(kind, m.uuid, m.name);
+            return b;
+          })
+        );
+        const n = s.config.keyItems.length;
+        $('picksNote').textContent = all.length
+          ? `${n} on keys${n > 5 ? ' (key 5 pages)' : ''}. They go on in the order picked; reorder them in the web view.`
+          : s.ready ? 'This computer has no macros or looks.' : 'Connect to a computer to pick macros and looks.';
+      }
+
+      // ---- the whole screen -------------------------------------------------------------------
+      function draw() {
+        if (!s) return;
+        const view = s.view;
+        const live = s.ready;
+        const showOffline = !live && view !== 'setup';
+        $('offline').hidden = !showOffline;
+        if (showOffline) {
+          const c = s.computers.find((x) => x.id === s.computer);
+          $('offlineText').textContent = c ? c.statusText || 'Connecting…' : 'No ProPresenter computer set. Add one in Setup.';
+          $('toSetup').hidden = !!c;
+        }
+        for (const v of ['slides', 'playlist', 'timers', 'stage', 'setup']) $('view-' + v).hidden = view !== v || (showOffline && v !== 'setup');
+        const cur = s.computers.find((x) => x.id === s.computer);
+        $('status').setAttribute('connection', cur?.connection ?? 'disconnected');
+        $('status').textContent = live ? 'Connected' : '';
+        $('comps').replaceChildren(
+          ...(s.computers.length > 1
+            ? s.computers.map((c) => {
+                const b = el('button', { 'aria-pressed': String(c.id === s.computer) });
+                b.append(el('span', { class: `dot ${c.connection}` }), el('span', {}, c.name));
+                b.onclick = () => rcs.send({ type: 'computer', id: c.id });
+                return b;
+              })
+            : [])
+        );
+        $('liveBox').hidden = !live;
+        $('liveGap').hidden = live;
+        $('liveName').textContent = s.presentation ? s.presentation.name : 'Nothing live';
+        $('liveSub').textContent = s.presentation
+          ? [s.slideIndex !== null ? `slide ${s.slideIndex + 1} of ${s.presentation.count}` : '', s.presentation.arrangement, s.activePlaylist?.playlist?.name].filter(Boolean).join(' · ')
+          : '';
+        $('armed').hidden = !s.armed;
+        $('armed').textContent = s.armed ? `${s.armed.what}: press the key again` : '';
+        $('prev').hidden = $('next').hidden = !live;
+        $('prev').disabled = !s.config.allowControls || s.atStart;
+        $('next').disabled = !s.config.allowControls || (s.atEnd && !s.nextItem);
+        $('next').textContent = s.atEnd && s.nextItem ? 'NEXT ITEM ▶' : 'NEXT ▶';
+        if (pending && performance.now() - pending.at > CONFIRM_MS) pending = null;
+        if (showOffline) return;
+        if (view === 'slides') drawSlides();
+        if (view === 'playlist') drawPlaylist();
+        if (view === 'timers') drawTimers();
+        if (view === 'stage') drawStage();
+        if (view === 'setup') drawSetup();
+      }
+
+      $('prev').onclick = () => control({ action: 'previous' });
+      $('next').onclick = () => control({ action: 'next' });
+      $('hide').onclick = () => confirmTap('stage-hide', () => control({ action: 'stage-hide' }));
+      $('showMsg').onclick = () => {
+        const msgs = s.config.stageMessages;
+        const text = msgs[Math.min(s.state.message, msgs.length - 1)];
+        if (text) confirmTap('stage-show', () => control({ action: 'stage', text }));
+      };
+      $('toSetup').onclick = () => rcs.send({ type: 'view', view: 'setup' });
+      $('reconnect').onclick = () => rcs.send({ type: 'reconnect' });
+      $('allow').addEventListener('change', (e) => rcs.send({ type: 'allow', on: e.detail }));
+      $('add').onclick = () => {
+        const host = $('newHost').value.trim();
+        if (!host) return;
+        rcs.send({ type: 'add', host, port: $('newPort').value ? Number($('newPort').value) : undefined });
+        $('newHost').value = '';
+        $('newPort').value = '';
+      };
+      window.addEventListener('resize', () => draw());
+
+      await rcs.ready();
+      rcs.on('message', (m) => {
+        if (m?.type === 'snapshot') {
+          if (s && s.computer !== m.computer) {
+            playlist = null;
+            items = new Map();
+          }
+          s = m;
+          return draw();
+        }
+        if (m?.type === 'thumb') {
+          const k = `${m.computer}/${m.uuid}/${m.cue}/${m.quality}`;
+          if (m.url) thumbs.set(k, m.url);
+          if (thumbs.size > 400) thumbs.delete(thumbs.keys().next().value);
+          if (s?.view === 'slides') drawSlides();
+          return;
+        }
+        if (m?.type === 'items') {
+          items.set(m.uuid, m.items);
+          if (s?.view === 'playlist') drawPlaylist();
+        }
+      });
+      rcs.send({ type: 'hello' });
+    </script>
+  </body>
+</html>
